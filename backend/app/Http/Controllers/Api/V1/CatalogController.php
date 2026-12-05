@@ -138,7 +138,8 @@ class CatalogController extends Controller
         $user = $request->user();
         $search = trim((string) $request->query('search', ''));
         $category = $request->query('category');
-        $perPage = min(50, max(6, (int) $request->query('per_page', 12)));
+        $majorId = $request->query('major_id') ? (int) $request->query('major_id') : null;
+        $perPage = min(200, max(6, (int) $request->query('per_page', 18)));
 
         $paginated = Career::query()
             ->where('is_active', true)
@@ -147,10 +148,12 @@ class CatalogController extends Controller
                 $q->where(function ($sub) use ($search) {
                     $sub->where('title', 'like', "%{$search}%")
                         ->orWhere('category', 'like', "%{$search}%")
-                        ->orWhere('description', 'like', "%{$search}%");
+                        ->orWhere('description', 'like', "%{$search}%")
+                        ->orWhereHas('majors', fn ($m) => $m->where('name', 'like', "%{$search}%"));
                 });
             })
             ->when($category, fn ($q) => $q->where('category', $category))
+            ->when($majorId, fn ($q) => $q->whereHas('majors', fn ($m) => $m->where('majors.id', $majorId)))
             ->orderBy('title')
             ->paginate($perPage);
 
@@ -176,6 +179,7 @@ class CatalogController extends Controller
             'data' => $items,
             'filters' => [
                 'categories' => Career::where('is_active', true)->distinct()->orderBy('category')->pluck('category'),
+                'majors' => Major::where('is_active', true)->orderBy('name')->get(['id', 'name']),
             ],
             'meta' => [
                 'current_page' => $paginated->currentPage(),

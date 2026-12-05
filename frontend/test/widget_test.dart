@@ -10,6 +10,7 @@ import 'package:majorfit_web/app/theme/majorfit_theme.dart';
 import 'package:majorfit_web/core/models/user_model.dart';
 import 'package:majorfit_web/core/providers/auth_provider.dart';
 import 'package:majorfit_web/features/admin/layout/admin_shell.dart';
+import 'package:majorfit_web/features/student/careers/student_careers_page.dart';
 import 'package:majorfit_web/features/student/dashboard/student_dashboard_page.dart';
 import 'package:majorfit_web/features/student/layout/student_shell.dart';
 import 'package:majorfit_web/features/student/universities/student_universities_page.dart';
@@ -68,6 +69,38 @@ class _FakeApiClient extends ApiClient {
           'degree_levels': ['S1', 'D4', 'D3', 'S2', 'S3', 'Profesi', 'Spesialis'],
         },
         'meta': {'current_page': 1, 'last_page': 397, 'per_page': 12, 'total': 4759},
+      };
+    }
+    if (path == '/careers') {
+      return {
+        'success': true,
+        'data': [
+          {
+            'id': 1,
+            'title': 'AI & Machine Learning Engineer',
+            'category': 'Teknologi & Rekayasa',
+            'description': 'Merancang dan menerapkan model kecerdasan buatan.',
+            'required_skills': ['Python', 'Machine Learning', 'Statistika'],
+            'is_favorited': false,
+            'majors': [
+              {'id': 1, 'name': 'Teknik Informatika'},
+              {'id': 2, 'name': 'Matematika & Statistika'},
+            ],
+          },
+        ],
+        'filters': {
+          'categories': [
+            'Teknologi & Rekayasa',
+            'Pemerintahan & Kebijakan',
+            'Kesehatan & Keselamatan',
+          ],
+          'majors': [
+            {'id': 1, 'name': 'Teknik Informatika'},
+            {'id': 2, 'name': 'Hubungan Internasional & Ilmu Pemerintahan'},
+            {'id': 3, 'name': 'Ekonomi & Perbankan Syariah'},
+          ],
+        },
+        'meta': {'current_page': 1, 'last_page': 6, 'per_page': 18, 'total': 108},
       };
     }
     return {'success': true, 'data': {}};
@@ -439,6 +472,31 @@ void main() {
       expect(find.text('Total 4759 Kampus'), findsOneWidget);
       expect(find.text('Universitas Gadjah Mada'), findsOneWidget);
       expect(find.text('Prodi Terbanyak'), findsOneWidget);
+    }
+  });
+
+  testWidgets('StudentCareersPage renders category & major filter dropdowns and pagination cleanly without overflow', (tester) async {
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    for (final size in [const Size(1440, 900), const Size(820, 1024), const Size(390, 844)]) {
+      tester.view.physicalSize = size;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            apiClientProvider.overrideWithValue(_FakeApiClient(const {})),
+          ],
+          child: MaterialApp(
+            theme: MajorFitTheme.build(),
+            home: const Scaffold(body: StudentCareersPage()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Total 108 Profesi'), findsOneWidget);
+      expect(find.text('AI & Machine Learning Engineer'), findsOneWidget);
+      expect(find.text('Halaman 1 dari 6 • Total 108 profesi'), findsOneWidget);
     }
   });
 }

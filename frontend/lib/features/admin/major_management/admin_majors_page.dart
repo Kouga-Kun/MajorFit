@@ -36,7 +36,7 @@ class _AdminMajorsPageState extends ConsumerState<AdminMajorsPage> {
         'per_page': 50,
         if (_search.isNotEmpty) 'search': _search,
       });
-      final carRes = await api.get('/admin/careers', queryParameters: {'per_page': 50});
+      final carRes = await api.get('/admin/careers', queryParameters: {'per_page': 200});
       if (!mounted) return;
       setState(() {
         _majors = (res['data'] as List?)?.whereType<Map<String, dynamic>>().toList() ?? [];

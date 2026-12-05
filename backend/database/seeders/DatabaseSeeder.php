@@ -13,6 +13,7 @@ class DatabaseSeeder extends Seeder
             AssessmentSeeder::class,
             CatalogSeeder::class,
             ExtendedMajorsAndCareersSeeder::class,
+            ComprehensiveCareersSeeder::class,
             SampleStudentJourneySeeder::class,
         ]);
     }

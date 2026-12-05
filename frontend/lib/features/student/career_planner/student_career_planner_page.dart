@@ -34,7 +34,7 @@ class _StudentCareerPlannerPageState extends ConsumerState<StudentCareerPlannerP
       final api = ref.read(apiClientProvider);
       final plansRes = await api.get('/career-plans');
       final majorsRes = await api.get('/majors', queryParameters: {'per_page': 50});
-      final careersRes = await api.get('/careers', queryParameters: {'per_page': 50});
+      final careersRes = await api.get('/careers', queryParameters: {'per_page': 200});
 
       if (!mounted) return;
       setState(() {

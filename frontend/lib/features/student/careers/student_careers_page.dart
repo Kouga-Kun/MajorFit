@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -15,15 +17,27 @@ class StudentCareersPage extends ConsumerStatefulWidget {
 class _StudentCareersPageState extends ConsumerState<StudentCareersPage> {
   List<Map<String, dynamic>> _careers = [];
   List<String> _categories = [];
+  List<Map<String, dynamic>> _majors = [];
   String _search = '';
   String? _category;
+  int? _majorId;
+  int _page = 1;
+  int _lastPage = 1;
+  int _total = 0;
   bool _loading = true;
   String? _error;
+  Timer? _debounce;
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -33,15 +47,24 @@ class _StudentCareersPageState extends ConsumerState<StudentCareersPage> {
     });
     try {
       final res = await ref.read(apiClientProvider).get('/careers', queryParameters: {
-        'per_page': 50,
+        'page': _page,
+        'per_page': 18,
         if (_search.isNotEmpty) 'search': _search,
         if (_category != null) 'category': _category,
+        if (_majorId != null) 'major_id': _majorId,
       });
       final filters = res['filters'] as Map<String, dynamic>? ?? {};
+      final meta = res['meta'] as Map<String, dynamic>? ?? {};
       if (!mounted) return;
       setState(() {
         _careers = (res['data'] as List?)?.whereType<Map<String, dynamic>>().toList() ?? [];
-        _categories = (filters['categories'] as List?)?.map((e) => e.toString()).toList() ?? [];
+        _categories = (filters['categories'] as List?)?.map((e) => e.toString()).toList() ?? _categories;
+        if (filters['majors'] is List) {
+          _majors = (filters['majors'] as List).whereType<Map<String, dynamic>>().toList();
+        }
+        _page = asInt(meta['current_page'], 1);
+        _lastPage = asInt(meta['last_page'], 1);
+        _total = asInt(meta['total'], _careers.length);
         _loading = false;
       });
     } catch (e) {
@@ -184,43 +207,84 @@ class _StudentCareersPageState extends ConsumerState<StudentCareersPage> {
         children: [
           SectionHeader(
             title: 'Eksplorasi Karier & Profesi',
-            subtitle: 'Kenali tanggung jawab, keterampilan, jalur karier, dan jurusan terkait berbagai profesi masa depan',
+            subtitle: 'Menjelajahi $_total profesi yang terhubung dengan seluruh katalog jurusan MajorFit',
+            action: StatusBadge.info('Total $_total Profesi', icon: Icons.work_outline_rounded),
           ),
           const SizedBox(height: 16),
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              SizedBox(
-                width: 320,
-                child: TextField(
-                  decoration: const InputDecoration(
-                    hintText: 'Cari nama profesi atau bidang...',
-                    prefixIcon: Icon(Icons.search_rounded, size: 20),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: MajorFitColors.surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: MajorFitColors.border),
+            ),
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                SizedBox(
+                  width: 300,
+                  child: TextField(
+                    decoration: const InputDecoration(
+                      hintText: 'Cari nama profesi, bidang, atau jurusan...',
+                      prefixIcon: Icon(Icons.search_rounded, size: 20),
+                    ),
+                    onChanged: (v) {
+                      _search = v.trim();
+                      _debounce?.cancel();
+                      _debounce = Timer(const Duration(milliseconds: 300), () {
+                        if (mounted) {
+                          _page = 1;
+                          _load();
+                        }
+                      });
+                    },
                   ),
-                  onChanged: (v) {
-                    _search = v;
-                    _load();
-                  },
                 ),
-              ),
-              SizedBox(
-                width: 250,
-                child: DropdownButtonFormField<String?>(
-                  initialValue: _category,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Kategori Profesi'),
-                  items: [
-                    const DropdownMenuItem(value: null, child: Text('Semua Kategori', overflow: TextOverflow.ellipsis)),
-                    ..._categories.map((c) => DropdownMenuItem(value: c, child: Text(c, overflow: TextOverflow.ellipsis))),
-                  ],
-                  onChanged: (v) {
-                    setState(() => _category = v);
-                    _load();
-                  },
+                SizedBox(
+                  width: 250,
+                  child: DropdownButtonFormField<String?>(
+                    initialValue: _category,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Kategori Profesi'),
+                    items: [
+                      const DropdownMenuItem(value: null, child: Text('Semua Kategori', maxLines: 1, overflow: TextOverflow.ellipsis)),
+                      ..._categories.map((c) => DropdownMenuItem(value: c, child: Text(c, maxLines: 1, overflow: TextOverflow.ellipsis))),
+                    ],
+                    onChanged: (v) {
+                      setState(() {
+                        _category = v;
+                        _page = 1;
+                      });
+                      _load();
+                    },
+                  ),
                 ),
-              ),
-            ],
+                SizedBox(
+                  width: 260,
+                  child: DropdownButtonFormField<int?>(
+                    initialValue: _majorId,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Filter Jurusan Terkait'),
+                    items: [
+                      const DropdownMenuItem(value: null, child: Text('Semua Jurusan', maxLines: 1, overflow: TextOverflow.ellipsis)),
+                      ..._majors.map((m) => DropdownMenuItem(
+                            value: asInt(m['id']),
+                            child: Text(m['name']?.toString() ?? '', maxLines: 1, overflow: TextOverflow.ellipsis),
+                          )),
+                    ],
+                    onChanged: (v) {
+                      setState(() {
+                        _majorId = v;
+                        _page = 1;
+                      });
+                      _load();
+                    },
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 20),
           if (_loading)
@@ -233,7 +297,7 @@ class _StudentCareersPageState extends ConsumerState<StudentCareersPage> {
               title: 'Profesi Tidak Ditemukan',
               description: 'Ubah kata kunci pencarian atau pilih kategori profesi lainnya.',
             )
-          else
+          else ...[
             LayoutBuilder(
               builder: (ctx, c) {
                 final cols = c.maxWidth >= 960 ? 3 : (c.maxWidth >= 600 ? 2 : 1);
@@ -314,6 +378,56 @@ class _StudentCareersPageState extends ConsumerState<StudentCareersPage> {
                 );
               },
             ),
+            if (_lastPage > 1) ...[
+              const SizedBox(height: 20),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: MajorFitColors.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: MajorFitColors.border),
+                ),
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
+                  runSpacing: 8,
+                  children: [
+                    Text(
+                      'Halaman $_page dari $_lastPage • Total $_total profesi',
+                      style: const TextStyle(fontSize: 13, color: MajorFitColors.textSecondary, fontWeight: FontWeight.w600),
+                    ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: _page > 1
+                              ? () {
+                                  setState(() => _page--);
+                                  _load();
+                                }
+                              : null,
+                          icon: const Icon(Icons.chevron_left_rounded, size: 18),
+                          label: const Text('Sebelumnya'),
+                        ),
+                        FilledButton.icon(
+                          onPressed: _page < _lastPage
+                              ? () {
+                                  setState(() => _page++);
+                                  _load();
+                                }
+                              : null,
+                          icon: const Icon(Icons.chevron_right_rounded, size: 18),
+                          label: const Text('Berikutnya'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
         ],
       ),
     );

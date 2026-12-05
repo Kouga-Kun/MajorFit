@@ -19,12 +19,20 @@ class AdminCareerController extends Controller
     {
         $search = trim((string) $request->query('search', ''));
         $category = $request->query('category');
-        $perPage = min(50, max(10, (int) $request->query('per_page', 15)));
+        $majorId = $request->query('major_id') ? (int) $request->query('major_id') : null;
+        $perPage = min(200, max(10, (int) $request->query('per_page', 20)));
 
         $paginated = Career::query()
             ->with('majors:id,name')
-            ->when($search !== '', fn ($q) => $q->where('title', 'like', "%{$search}%")->orWhere('category', 'like', "%{$search}%"))
+            ->when($search !== '', function ($q) use ($search) {
+                $q->where(function ($sub) use ($search) {
+                    $sub->where('title', 'like', "%{$search}%")
+                        ->orWhere('category', 'like', "%{$search}%")
+                        ->orWhereHas('majors', fn ($m) => $m->where('name', 'like', "%{$search}%"));
+                });
+            })
             ->when($category, fn ($q) => $q->where('category', $category))
+            ->when($majorId, fn ($q) => $q->whereHas('majors', fn ($m) => $m->where('majors.id', $majorId)))
             ->orderBy('title')
             ->paginate($perPage);
 
